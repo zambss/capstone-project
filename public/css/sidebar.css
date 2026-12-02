@@ -1,87 +1,260 @@
+/* ============================================================
+   ARKA FARM — Sidebar Navigation (Utama, Operasional, Analitik)
+   ============================================================ */
 .sidebar {
-  width: var(--sidebar-w);
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  position: fixed;
-  inset: 0 auto 0 0;
-  z-index: 40;
-  transition: transform 0.25s ease;
-}
-.sidebar-brand {
-  display: flex; align-items: center; gap: 11px;
-  padding: 18px 18px 14px;
-}
-.brand-mark {
-  width: 40px; height: 40px; border-radius: 12px;
-  background: var(--green-900);
-  color: var(--lime-300);
-  display: flex; align-items: center; justify-content: center;
-  flex: none;
-}
-.brand-mark .icon-lg { width: 21px; height: 21px; }
-.brand-name { font-weight: 800; font-size: 16.5px; letter-spacing: 0.02em; color: var(--green-950); line-height: 1.1; }
-.brand-tag { font-size: 10.5px; color: var(--ink-3); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
-
-.sidebar-nav { flex: 1; overflow-y: auto; padding: 8px 12px 12px; }
-.nav-section {
-  font-size: 10.5px; font-weight: 700; letter-spacing: 0.09em;
-  text-transform: uppercase; color: var(--ink-3);
-  padding: 14px 10px 6px;
-}
-.nav-item {
-  display: flex; align-items: center; gap: 11px;
-  padding: 9.5px 12px; border-radius: var(--radius-sm);
-  color: var(--ink-2); font-weight: 550; font-size: 14px;
-  border: none; background: none; width: 100%; text-align: left;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.nav-item:hover { background: var(--surface-2); color: var(--ink); }
-.nav-item.active {
-  background: var(--lime-soft);
-  color: var(--green-900);
-  font-weight: 650;
-  box-shadow: inset 0 0 0 1px #d9eeb4;
-}
-.nav-item.active .nav-dot { opacity: 1; }
-.nav-dot {
-  width: 6px; height: 6px; border-radius: 50%;
-  background: var(--lime-500); margin-left: auto; opacity: 0;
-}
-.nav-badge {
-  margin-left: auto; font-size: 10.5px; font-weight: 700;
-  background: var(--lime-100); color: var(--lime-600);
-  padding: 1px 7px; border-radius: 99px;
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 268px;
+    z-index: 40;
+    background: #FFFFFF;
+    border-right: 1px solid #E5E9DF;
+    display: flex;
+    flex-direction: column;
+    transition: transform .22s ease;
 }
 
-.sidebar-foot { border-top: 1px solid var(--border); padding: 10px 12px 14px; }
+.main {
+    margin-left: 268px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* Brand Header */
+.sidebar .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 20px 16px;
+}
+
+.sidebar .brand-mark {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: #84CC16;
+    color: #173B24;
+    display: grid;
+    place-items: center;
+    flex: none;
+    box-shadow: 0 1px 2px rgba(28, 43, 32, .05), 0 1px 3px rgba(28, 43, 32, .05);
+}
+
+.sidebar .brand-name {
+    font-size: 16.5px;
+    font-weight: 800;
+    color: #173B24;
+    letter-spacing: .02em;
+    line-height: 1.2;
+}
+
+.sidebar .brand-sub {
+    font-size: 11px;
+    color: #6C7B6E;
+    font-weight: 500;
+}
+
+/* Navigation List & Sub-Section Labels */
+.sidebar .nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 14px 14px;
+}
+
+.sidebar .nav-sec {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: #98A598;
+    padding: 16px 10px 6px;
+}
+
+.sidebar .nav-sec:first-child {
+    padding-top: 8px;
+}
+
+.sidebar .nav-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    margin-top: 2px;
+    font-weight: 600;
+    font-size: 13.5px;
+    color: #3E4C41;
+    text-align: left;
+    text-decoration: none;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+}
+
+.sidebar .nav-item .ic {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: #6C7B6E;
+    transition: color .15s;
+}
+
+.sidebar .nav-item:hover {
+    background: #FAFBF6;
+    color: #1C2B20;
+}
+
+.sidebar .nav-item:hover .ic {
+    color: #3E4C41;
+}
+
+.sidebar .nav-item.active {
+    background: #F2FBE3;
+    color: #173B24;
+}
+
+.sidebar .nav-item.active .ic {
+    color: #4D7C0F;
+}
+
+.sidebar .nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: -14px;
+    top: 8px;
+    bottom: 8px;
+    width: 3.5px;
+    border-radius: 0 4px 4px 0;
+    background: #84CC16;
+}
+
+/* Footer User & Logout */
+.sidebar-foot {
+    border-top: 1px solid #E5E9DF;
+    padding: 14px 16px 16px;
+}
+
 .sidebar-user {
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px 10px; border-radius: var(--radius-sm);
-  background: var(--surface-2); border: 1px solid var(--border);
-  margin-bottom: 6px; width: 100%; text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #FAFBF6;
+    border: 1px solid #E5E9DF;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
 }
-.sidebar-user:hover { border-color: var(--border-strong); }
-.avatar {
-  width: 34px; height: 34px; border-radius: 50%;
-  background: var(--lime-soft); color: var(--green-900);
-  border: 1px solid #d9eeb4;
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: 12.5px; flex: none;
+
+.sidebar-user:hover {
+    background: #F2FBE3;
+    border-color: #D6DBCB;
 }
-.avatar.green { background: var(--green-900); color: var(--lime-300); border-color: var(--green-800); }
-.side-user-name { font-size: 13px; font-weight: 650; line-height: 1.25; color: var(--ink); }
-.side-user-role { font-size: 11px; color: var(--ink-3); }
+
+.side-user-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1C2B20;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.side-user-role {
+    font-size: 11px;
+    font-weight: 500;
+    color: #6C7B6E;
+}
+
+/* Mobile Drawer & Hamburger Button */
+.menu-btn,
+.sidebar-close-mobile {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid #E5E9DF;
+    background: #FFFFFF;
+    color: #3E4C41;
+    cursor: pointer;
+    flex: none;
+}
+
+.menu-btn:hover,
+.sidebar-close-mobile:hover {
+    background: #FAFBF6;
+    color: #1C2B20;
+}
 
 .overlay {
-  position: fixed; inset: 0; background: rgba(23, 32, 18, 0.42);
-  z-index: 39; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: rgba(23, 34, 25, .45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease;
 }
-.overlay.show { opacity: 1; pointer-events: auto; }
 
-@media (max-width: 1024px) {
-  .sidebar { transform: translateX(-105%); box-shadow: none; }
-  .sidebar.open { transform: none; box-shadow: var(--shadow-pop); }
-  .main { margin-left: 0; }
+.overlay.open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+@media (max-width: 1080px) {
+    .sidebar {
+        transform: translateX(-102%);
+        box-shadow: 0 16px 44px rgba(28, 43, 32, .18);
+    }
+
+    .sidebar.open {
+        transform: translateX(0);
+    }
+
+    .main {
+        margin-left: 0;
+    }
+
+    .menu-btn,
+    .sidebar-close-mobile {
+        display: inline-flex;
+    }
+}
+/* Ukuran SVG di dalam Sidebar */
+.sidebar .ic {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    display: block;
+}
+
+.sidebar .ic-sm {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    display: block;
+}
+
+.sidebar .ic-lg {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    display: block;
+}
+
+/* Rapikan tombol Keluar di footer sidebar */
+.sidebar-foot .btn-block {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 36px;
 }

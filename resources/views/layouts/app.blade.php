@@ -14,14 +14,35 @@
 
     {{-- CSS Universal ARKA FARM --}}
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/kandang.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/telur.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/fcr.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/rekap-operasional.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/manajemen-pengguna.css') }}">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
 
     @stack('styles')
 </head>
 
-<body>
-    {{-- Container Toast Notifikasi --}}
-    <div class="toast-wrap" id="toastWrap">
+@php
+$authUser = auth()->user();
+$uName = $authUser->nama ?? $authUser->name ?? 'Operator';
+$uEmail = $authUser->email ?? '';
+$uUser = $authUser->username ?? '';
+$uRole = $authUser->role ?? 'Operator';
+$uInit = collect(explode(' ', trim($uName)))
+->filter()
+->take(2)
+->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))
+->join('') ?: '?';
+@endphp
+
+<body data-profile-url="{{ route('profil.update') }}" data-operator-id="{{ $authUser->id ?? '' }}"
+    data-operator-nama="{{ $uName }}" data-operator-email="{{ $uEmail }}" data-operator-username="{{ $uUser }}"
+    data-operator-role="{{ $uRole }}">
+
+    {{-- Container Toast Notifikasi (Session & AJAX) --}}
+    <div class="toast-wrap" id="arkaToastWrap">
         @if (session('success') || session('error'))
         <div class="toast {{ session('error') ? 'error' : 'success' }}">
             <span class="t-ico">
@@ -54,6 +75,16 @@
         <div class="main">
             {{-- Topbar Global --}}
             <header class="topbar">
+                {{-- Tombol Hamburger untuk Layar Mobile --}}
+                <button type="button" class="menu-btn" onclick="toggleSidebar(true)" aria-label="Buka Menu">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="4" x2="20" y1="6" y2="6" />
+                        <line x1="4" x2="20" y1="12" y2="12" />
+                        <line x1="4" x2="20" y1="18" y2="18" />
+                    </svg>
+                </button>
+
                 <div>
                     <div class="topbar-title">@yield('page_title', 'Dashboard')</div>
                     <div class="topbar-sub">{{ now()->translatedFormat('l, d F Y') }}</div>
@@ -61,17 +92,13 @@
 
                 <div class="topbar-spacer"></div>
 
-                {{-- Tombol Profil di Topbar (membuka pop-up #modalProfile) --}}
-                <button type="button" class="topbar-user" onclick="openModalById('modalProfile')">
-                    @php
-                    $uName = 'Denny Prasetyo';
-                    $uRole = 'Owner';
-                    $uInit = 'DP';
-                    @endphp
-                    <span class="avatar">{{ $uInit }}</span>
+                {{-- Tombol Profil di Topbar Pojok Kanan Atas (membuka pop-up #modalProfile) --}}
+                <button type="button" class="topbar-user" onclick="openModalById('modalProfile')"
+                    title="Pengaturan Profil">
+                    <span class="avatar" data-operator-initials>{{ $uInit }}</span>
                     <span class="tb-user-meta" style="text-align:left">
-                        <span class="tb-user-name" style="display:block">{{ $uName }}</span>
-                        <span class="tb-user-role" style="display:block">{{ $uRole }}</span>
+                        <span class="tb-user-name" style="display:block" data-operator-name>{{ $uName }}</span>
+                        <span class="tb-user-role" style="display:block" data-operator-role>{{ $uRole }}</span>
                     </span>
                 </button>
             </header>
@@ -83,14 +110,17 @@
         </div>
     </div>
 
-    {{-- POP-UP 1: PENGATURAN PROFIL --}}
+    {{-- Wadah Modal Dinamis (untuk Tambah/Edit Pengguna & Dialog Konfirmasi) --}}
+    <div id="arkaModalRoot"></div>
+
+    {{-- POP-UP 1: PENGATURAN PROFIL (Terintegrasi Topbar Kanan Atas & Sidebar Kiri) --}}
     <div class="modal-overlay" id="modalProfile" style="display:none"
         onclick="if(event.target === this) closeModalById('modalProfile')">
         <div class="modal">
             <div class="modal-head">
                 <div>
                     <div class="modal-title">Pengaturan Profil</div>
-                    <div class="modal-sub">Informasi akun operator yang sedang aktif.</div>
+                    <div class="modal-sub">Perbarui informasi akun operator yang sedang aktif.</div>
                 </div>
                 <button type="button" class="modal-x" onclick="closeModalById('modalProfile')" aria-label="Tutup">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -100,31 +130,46 @@
                 </button>
             </div>
 
-            <div class="modal-body">
-                <div class="form-grid">
-                    <div class="field full">
-                        <label>Nama Lengkap <span class="req">*</span></label>
-                        <input type="text" class="input" value="Denny Prasetyo">
-                    </div>
-                    <div class="field">
-                        <label>Email</label>
-                        <input type="email" class="input" value="denny@arkafarm.id">
-                    </div>
-                    <div class="field">
-                        <label>Peran / Role</label>
-                        <input type="text" class="input" value="Owner" disabled>
-                    </div>
-                    <div class="field full">
-                        <label>Password Baru <span class="muted small">(kosongkan jika tidak diubah)</span></label>
-                        <input type="password" class="input" placeholder="••••••••">
+            <form id="globalProfileForm" novalidate>
+                <div class="modal-body">
+                    <div class="form-grid">
+                        <div class="field full">
+                            <label for="gpNama">Nama Lengkap <span class="req">*</span></label>
+                            <input type="text" class="input" id="gpNama" value="{{ $uName }}" required>
+                            <div class="field-error" id="errGpNama"></div>
+                        </div>
+                        <div class="field">
+                            <label for="gpEmail">Email <span class="req">*</span></label>
+                            <input type="email" class="input" id="gpEmail" value="{{ $uEmail }}" required>
+                            <div class="field-error" id="errGpEmail"></div>
+                        </div>
+                        <div class="field">
+                            <label for="gpUsername">Username <span class="req">*</span></label>
+                            <input type="text" class="input" id="gpUsername" value="{{ $uUser }}"
+                                oninput="this.value = this.value.toLowerCase()" required>
+                            <div class="field-error" id="errGpUsername"></div>
+                        </div>
+                        <div class="field">
+                            <label for="gpRole">Peran / Role</label>
+                            <input type="text" class="input" id="gpRole" value="{{ $uRole }}" disabled>
+                        </div>
+                        <div class="field">
+                            <label for="gpPassword">Password Baru</label>
+                            <input type="password" class="input" id="gpPassword" placeholder="Kosongkan jika tetap">
+                            <div class="field-error" id="errGpPassword"></div>
+                        </div>
+                        <div class="field full">
+                            <label for="gpPasswordConfirm">Konfirmasi Password Baru</label>
+                            <input type="password" class="input" id="gpPasswordConfirm"
+                                placeholder="Ulangi password baru">
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="modal-foot">
-                <button type="button" class="btn btn-ghost" onclick="closeModalById('modalProfile')">Batal</button>
-                <button type="button" class="btn btn-primary" onclick="closeModalById('modalProfile')">Simpan
-                    Perubahan</button>
-            </div>
+                <div class="modal-foot">
+                    <button type="button" class="btn btn-ghost" onclick="closeModalById('modalProfile')">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="btnSaveGlobalProfile">Simpan Perubahan</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -182,8 +227,114 @@
         </div>
     </div>
 
+    {{-- Handler Sidebar Mobile & Submit Pop-up #modalProfile --}}
+    <script>
+    function toggleSidebar(force) {
+        const sb = document.getElementById('sidebar');
+        const ov = document.getElementById('overlay');
+        if (!sb || !ov) return;
+        const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+        sb.classList.toggle('open', open);
+        ov.classList.toggle('open', open);
+        document.body.style.overflow = open ? 'hidden' : '';
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const profForm = document.getElementById('globalProfileForm');
+        if (!profForm) return;
+
+        profForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btnSaveGlobalProfile');
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const url = document.body.dataset.profileUrl;
+
+            ['errGpNama', 'errGpEmail', 'errGpUsername', 'errGpPassword'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.textContent = '';
+                    el.style.display = 'none';
+                }
+            });
+
+            btn.disabled = true;
+            try {
+                const res = await fetch(url, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: JSON.stringify({
+                        nama: document.getElementById('gpNama').value.trim(),
+                        email: document.getElementById('gpEmail').value.trim()
+                            .toLowerCase(),
+                        username: document.getElementById('gpUsername').value.trim()
+                            .toLowerCase(),
+                        password: document.getElementById('gpPassword').value ||
+                            null,
+                        password_confirmation: document.getElementById(
+                            'gpPasswordConfirm').value || null,
+                    }),
+                });
+
+                const json = await res.json();
+                if (!res.ok || !json.valid) {
+                    const errs = json.errors || {};
+                    const map = {
+                        nama: 'errGpNama',
+                        email: 'errGpEmail',
+                        username: 'errGpUsername',
+                        password: 'errGpPassword'
+                    };
+                    Object.entries(map).forEach(([key, elId]) => {
+                        if (errs[key]) {
+                            const box = document.getElementById(elId);
+                            if (box) {
+                                box.textContent = errs[key][0];
+                                box.style.display = 'block';
+                            }
+                        }
+                    });
+                    return;
+                }
+
+                // Sinkronkan nama, inisial, dan role di Topbar & Sidebar kiri
+                const op = json.operator;
+                if (op) {
+                    document.querySelectorAll('[data-operator-initials]').forEach(el => el
+                        .textContent = op.initials);
+                    document.querySelectorAll('[data-operator-name]').forEach(el => el.textContent =
+                        op.nama);
+                    document.querySelectorAll('[data-operator-role]').forEach(el => el.textContent =
+                        op.role);
+                }
+
+                document.getElementById('gpPassword').value = '';
+                document.getElementById('gpPasswordConfirm').value = '';
+                if (typeof closeModalById === 'function') {
+                    closeModalById('modalProfile');
+                } else {
+                    document.getElementById('modalProfile').style.display = 'none';
+                }
+
+                // Refresh tabel Manajemen Pengguna jika sedang aktif dibuka
+                document.getElementById('usQ')?.dispatchEvent(new Event('input'));
+            } catch (err) {
+                console.error('Gagal menyimpan profil:', err);
+            } finally {
+                btn.disabled = false;
+            }
+        });
+    });
+    </script>
+
     {{-- JS Global (Sidebar & Modal) --}}
     <script src="{{ asset('js/modal.js') }}"></script>
+    <script src="{{ asset('js/login.js') }}"></script>
+    <script src="{{ asset('js/dashboardd.js') }}"></script>
     @stack('scripts')
 </body>
 

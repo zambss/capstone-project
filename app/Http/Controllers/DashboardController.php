@@ -12,39 +12,47 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $period   = $request->get('period', '7d');
-        $eggMode  = $request->get('egg_mode', 'harian');
-        $feedMode = $request->get('feed_mode', 'harian');
-        $today    = now()->toDateString();
+        $period = $request->get('period', 'today');
+        $eggMode = $request->get('egg_mode', 'harian');
+        $today = now()->toDateString();
 
-        // 1. Tentukan rentang tanggal aktif
-        [$from, $to] = match ($period) {
-            'today'  => [$today, $today],
-            'month'  => [now()->startOfMonth()->toDateString(), $today],
-            'custom' => [
-                $request->get('from', now()->subDays(6)->toDateString()),
-                $request->get('to', $today),
-            ],
-            default  => [now()->subDays(6)->toDateString(), $today], // '7d'
-        };
+        // 1. Validasi & tentukan rentang tanggal aktif
+        if ($period === 'custom') {
+            $from = $request->get('from', now()->subDays(6)->toDateString());
+            $to = $request->get('to', $today);
+
+            if ($from > $to) {
+                if ($request->wantsJson()) {
+                    return response()->json(['message' => 'Tanggal awal tidak boleh melebihi tanggal akhir.'], 422);
+                }
+
+                return redirect()->route('dashboard')
+                    ->with('error', 'Rentang tanggal tidak valid: tanggal awal melebihi tanggal akhir.');
+            }
+        } else {
+            [$from, $to] = match ($period) {
+                '7d' => [now()->subDays(6)->toDateString(), $today],
+                'month' => [now()->startOfMonth()->toDateString(), $today],
+                default => [$today, $today], // 'today'
+            };
+        }
 
         $periodLabel = match ($period) {
-            'today'  => 'Hari ini',
-            '7d'     => '7 hari terakhir',
-            'month'  => 'Bulan ini',
-            'custom' => Carbon::parse($from)->translatedFormat('d M Y') . ' – ' . Carbon::parse($to)->translatedFormat('d M Y'),
-            default  => '7 hari terakhir',
+            '7d' => '7 hari terakhir',
+            'month' => 'Bulan ini',
+            'custom' => Carbon::parse($from)->locale('id')->translatedFormat('d M Y') . ' – ' . Carbon::parse($to)->locale('id')->translatedFormat('d M Y'),
+            default => 'Hari ini',
         };
 
-        // 2. Hitung metrik periode aktif
+        // 2. Hitung 4 metrik KPI real-time dari database
         $totalPakan = (float) PenggunaanPakan::whereBetween('tanggal', [$from, $to])->sum('jumlah_kg');
         $totalButir = (int) ProduksiTelur::whereBetween('tanggal', [$from, $to])->sum('jumlah_butir');
         $totalBerat = (float) ProduksiTelur::whereBetween('tanggal', [$from, $to])->sum('berat_kg');
-        $nilaiFcr   = $totalBerat > 0 ? round($totalPakan / $totalBerat, 2) : null;
+        $nilaiFcr = $totalBerat > 0 ? round($totalPakan / $totalBerat, 2) : null;
 
-        // 3. Hitung metrik periode pembanding (prevRange) untuk badge delta %
+        // 3. Hitung periode pembanding sebelumnya untuk badge persentase (delta)
         $spanDays = max(1, Carbon::parse($from)->diffInDays(Carbon::parse($to)) + 1);
-        $prevTo   = Carbon::parse($from)->subDay()->toDateString();
+        $prevTo = Carbon::parse($from)->subDay()->toDateString();
         $prevFrom = Carbon::parse($prevTo)->subDays($spanDays - 1)->toDateString();
 
         $prevPakan = (float) PenggunaanPakan::whereBetween('tanggal', [$prevFrom, $prevTo])->sum('jumlah_kg');
@@ -55,44 +63,68 @@ class DashboardController extends Controller
         $diffButir = $prevButir > 0 ? round((($totalButir - $prevButir) / $prevButir) * 100, 1) : null;
         $diffBerat = $prevBerat > 0 ? round((($totalBerat - $prevBerat) / $prevBerat) * 100, 1) : null;
 
-        // 4. Data grafik Produksi Telur & Penggunaan Pakan
-        $eggChart  = $this->buildChartBuckets('egg', $eggMode);
-        $feedChart = $this->buildChartBuckets('feed', $feedMode);
+        // 4. Data grafik Produksi Telur (Harian / Mingguan / Bulanan)
+        $eggChart = $this->buildEggChartBuckets($eggMode);
 
-        // 5. Ringkasan produksi hari ini per kandang
-        $kandangs = Kandang::withSum(['produksiTelurs as butir_hari_ini' => function ($q) use ($today) {
-                $q->whereDate('tanggal', $today);
-            }], 'jumlah_butir')
-            ->withSum(['produksiTelurs as berat_hari_ini' => function ($q) use ($today) {
-                $q->whereDate('tanggal', $today);
-            }], 'berat_kg')
+        // 5. Ringkasan Data Kandang & produksi hari ini per kandang
+        $kandangs = Kandang::query()
+            ->withSum([
+                'produksiTelurs as butir_hari_ini' => function ($q) use ($today) {
+                    $q->whereDate('tanggal', $today);
+                }
+            ], 'jumlah_butir')
+            ->withSum([
+                'produksiTelurs as berat_hari_ini' => function ($q) use ($today) {
+                    $q->whereDate('tanggal', $today);
+                }
+            ], 'berat_kg')
             ->orderBy('kode')
             ->get();
 
-        // 6. Gabungan 5 aktivitas terbaru dari pencatatan pakan & telur
-        $recentEggs = ProduksiTelur::with(['kandang', 'user'])->latest()->take(5)->get()->map(fn ($r) => [
-            'type' => 'egg',
-            'user' => $r->user->name ?? 'Operator',
-            'msg'  => 'mencatat produksi ' . number_format($r->jumlah_butir, 0, ',', '.') . ' butir di ' . ($r->kandang->nama ?? 'Kandang'),
-            'time' => $r->created_at,
-        ]);
+        // 6. Jika request berasal dari auto-sync JS (Accept: application/json), kirim data JSON terbaru
+        if ($request->wantsJson()) {
+            return response()->json([
+                'period' => $period,
+                'periodLabel' => $periodLabel,
+                'from' => $from,
+                'to' => $to,
+                'eggMode' => $eggMode,
+                'kpi' => [
+                    'pakan_fmt' => number_format($totalPakan, 1, ',', '.'),
+                    'butir_fmt' => number_format($totalButir, 0, ',', '.'),
+                    'berat_fmt' => number_format($totalBerat, 1, ',', '.'),
+                    'fcr_fmt' => $nilaiFcr !== null ? number_format($nilaiFcr, 2, ',', '.') : '—',
+                    'diff_pakan' => $diffPakan,
+                    'diff_butir' => $diffButir,
+                    'diff_berat' => $diffBerat,
+                ],
+                'eggChart' => $eggChart,
+                'kandangs' => $kandangs->map(fn($k) => [
+                    'kode' => $k->kode,
+                    'nama' => $k->nama,
+                    'status' => $k->status,
+                    'butir_hari_ini' => (int) ($k->butir_hari_ini ?? 0),
+                    'berat_hari_ini' => (float) ($k->berat_hari_ini ?? 0),
+                ])->values(),
+            ]);
+        }
 
-        $recentFeeds = PenggunaanPakan::with(['kandang', 'user'])->latest()->take(5)->get()->map(fn ($r) => [
-            'type' => 'feed',
-            'user' => $r->user->name ?? 'Operator',
-            'msg'  => 'mencatat penggunaan pakan ' . number_format($r->jumlah_kg, 1, ',', '.') . ' kg di ' . ($r->kandang->nama ?? 'Kandang'),
-            'time' => $r->created_at,
-        ]);
-
-        $activities = $recentEggs->concat($recentFeeds)->sortByDesc('time')->take(5)->values();
+        // Sapaan waktu dinamis
+        $hour = now('Asia/Jakarta')->hour;
+        $greeting = match (true) {
+            $hour >= 4 && $hour < 11 => 'Selamat Pagi',
+            $hour >= 11 && $hour < 15 => 'Selamat Siang',
+            $hour >= 15 && $hour < 18 => 'Selamat Sore',
+            default => 'Selamat Malam',
+        };
 
         return view('dashboard.index', compact(
+            'greeting',
             'period',
             'periodLabel',
             'from',
             'to',
             'eggMode',
-            'feedMode',
             'totalPakan',
             'totalButir',
             'totalBerat',
@@ -101,52 +133,48 @@ class DashboardController extends Controller
             'diffButir',
             'diffBerat',
             'eggChart',
-            'feedChart',
-            'kandangs',
-            'activities'
+            'kandangs'
         ));
     }
 
-    private function buildChartBuckets(string $type, string $mode): array
+    private function buildEggChartBuckets(string $mode): array
     {
         $buckets = [];
 
-        if ($mode === 'harian') {
-            for ($i = 13; $i >= 0; $i--) {
-                $date = now()->subDays($i);
-                $key  = $date->toDateString();
-                $val  = $type === 'egg'
-                    ? (int) ProduksiTelur::whereDate('tanggal', $key)->sum('jumlah_butir')
-                    : (float) PenggunaanPakan::whereDate('tanggal', $key)->sum('jumlah_kg');
-
-                $buckets[] = [
-                    'label' => $date->translatedFormat('d M'),
-                    'value' => $val,
-                ];
-            }
-        } elseif ($mode === 'mingguan') {
+        if ($mode === 'mingguan') {
             $monday = now()->startOfWeek(Carbon::MONDAY);
             for ($i = 9; $i >= 0; $i--) {
                 $start = $monday->copy()->subWeeks($i);
-                $end   = $start->copy()->endOfWeek(Carbon::SUNDAY);
-                $val   = $type === 'egg'
-                    ? (int) ProduksiTelur::whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])->sum('jumlah_butir')
-                    : (float) PenggunaanPakan::whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])->sum('jumlah_kg');
+                $end = $start->copy()->endOfWeek(Carbon::SUNDAY);
+                $val = (int) ProduksiTelur::whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
+                    ->sum('jumlah_butir');
 
                 $buckets[] = [
-                    'label' => $start->translatedFormat('d M'),
+                    'label' => $start->locale('id')->translatedFormat('d M'),
+                    'value' => $val,
+                ];
+            }
+        } elseif ($mode === 'bulanan') {
+            for ($i = 11; $i >= 0; $i--) {
+                $month = now()->startOfMonth()->subMonths($i);
+                $val = (int) ProduksiTelur::whereYear('tanggal', $month->year)
+                    ->whereMonth('tanggal', $month->month)
+                    ->sum('jumlah_butir');
+
+                $buckets[] = [
+                    'label' => $month->locale('id')->translatedFormat('M y'),
                     'value' => $val,
                 ];
             }
         } else {
-            for ($i = 11; $i >= 0; $i--) {
-                $month = now()->startOfMonth()->subMonths($i);
-                $val   = $type === 'egg'
-                    ? (int) ProduksiTelur::whereYear('tanggal', $month->year)->whereMonth('tanggal', $month->month)->sum('jumlah_butir')
-                    : (float) PenggunaanPakan::whereYear('tanggal', $month->year)->whereMonth('tanggal', $month->month)->sum('jumlah_kg');
+            // Default: 'harian' (14 hari terakhir)
+            for ($i = 13; $i >= 0; $i--) {
+                $date = now()->subDays($i);
+                $val = (int) ProduksiTelur::whereDate('tanggal', $date->toDateString())
+                    ->sum('jumlah_butir');
 
                 $buckets[] = [
-                    'label' => $month->translatedFormat('M y'),
+                    'label' => $date->locale('id')->translatedFormat('d M'),
                     'value' => $val,
                 ];
             }

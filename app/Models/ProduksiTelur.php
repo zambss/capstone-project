@@ -21,10 +21,10 @@ class ProduksiTelur extends Model
     ];
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal'      => 'date',
         'jumlah_butir' => 'integer',
-        'berat_kg' => 'decimal:2',
-        'telur_rusak' => 'integer',
+        'berat_kg'     => 'decimal:2',
+        'telur_rusak'  => 'integer',
     ];
 
     public function kandang(): BelongsTo

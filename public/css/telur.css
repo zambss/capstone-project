@@ -1,0 +1,150 @@
+/* ============================================================
+   PELENGKAP STYLE — MENU PRODUKSI TELUR (ARKA FARM)
+   ============================================================ */
+
+/* Filter Bar & Pencarian */
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border, #e6e9df);
+    background: var(--bg-soft, #fafbf8);
+}
+
+.search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.search-box svg {
+    position: absolute;
+    left: 12px;
+    color: var(--muted, #7d8a76);
+    pointer-events: none;
+}
+
+.search-box input {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px 0 36px;
+    border: 1px solid var(--border, #dfe3d6);
+    border-radius: 10px;
+    background: #ffffff;
+    font-family: inherit;
+    font-size: 13.5px;
+    color: var(--ink, #1c2a1c);
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.search-box input:focus {
+    border-color: #84cc16;
+    box-shadow: 0 0 0 3px rgba(163, 230, 53, 0.22);
+}
+
+/* Chip Telur Rusak (Amber) */
+.chip-amber {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+/* Tombol Aksi Baris Tabel */
+.row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.icon-btn.danger:hover {
+    background: #fee2e2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+
+.btn-danger {
+    background: #dc2626;
+    color: #ffffff;
+    border: 1px solid #dc2626;
+}
+
+.btn-danger:hover {
+    background: #b91c1c;
+    border-color: #b91c1c;
+}
+
+/* Label & Pesan Validasi Form Modal */
+.field .label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-2, #364534);
+    margin-bottom: 6px;
+}
+
+.err-msg {
+    margin-top: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #dc2626;
+}
+
+/* Kartu Modal Produksi Telur */
+.modal-card {
+    width: 100%;
+    max-width: 520px;
+    background: var(--card, #ffffff);
+    border: 1px solid var(--border, #e6e9df);
+    border-radius: 18px;
+    box-shadow: 0 24px 48px -12px rgba(22, 41, 15, 0.22);
+    overflow: hidden;
+    animation: modalPopIn 0.18s ease-out;
+}
+
+@keyframes modalPopIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Grid Pop-Up Detail Produksi Telur */
+.detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.detail-item {
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: var(--bg-soft, #f7f9f4);
+    border: 1px solid var(--border, #e8ece1);
+}
+
+.detail-k {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--muted, #7d8a76);
+    margin-bottom: 4px;
+}
+
+.detail-v {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink, #1c2a1c);
+}
+
+@media (max-width: 560px) {
+    .detail-grid {
+        grid-template-columns: 1fr;
+    }
+}
